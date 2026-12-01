@@ -1548,25 +1548,25 @@ class PlaybackSession(
     /**
      * What to censor in the item's audio, where censoring is on (a level and a skip-file service in the settings):
      * the ranges its skip file silences at that level or above. Only for a video in one file: a skip file counts
-     * from the start of its video's file, the session from the start of the item. A video without a skip file, and
-     * one whose service doesn't answer, plays as it is.
+     * from the start of its video's file, the session from the start of the item. A video that can't be censored
+     * (no skip file, a service that doesn't answer, more than one file) plays as it is and says so in a notice.
      */
     private suspend fun loadCensor(playing: Playing) {
         val fetcher = env.skipFiles ?: return
         val level = env.settings.value(AppSettings.censorLevel)
         val service = env.settings.value(AppSettings.censorService)
         if (level == 0 || service.isBlank()) return
-        val version = playing.result.availableVersions.getOrNull(playing.source.mediaIndex) ?: return
-        val file = version.parts.singleOrNull()?.file?.takeIf { it.isNotEmpty() } ?: return
         val key = playing.item.globalKey
         val partId = playing.result.mediaInfo?.partId
-        val skips = fetcher.fetch(service, file)
-        if (skips == null) {
-            Log.i(TAG) { "censor: no skip file for this video" }
-            return
-        }
+        val file = playing.result.availableVersions.getOrNull(playing.source.mediaIndex)?.parts?.singleOrNull()?.file?.takeIf { it.isNotEmpty() }
+        val skips = file?.let { fetcher.fetch(service, it) }
         val sound = if (env.settings.value(AppSettings.censorBleep)) CensorSound.BLEEP else CensorSound.SILENCE
         if (current?.item?.globalKey != key || current?.result?.mediaInfo?.partId != partId) return
+        if (skips == null) {
+            Log.i(TAG) { "censor: no skip file for this video" }
+            showNotice(T.messages.censorUnavailable)
+            return
+        }
         val ranges = censoredRanges(skips, level)
         Log.i(TAG) { "censor: ${ranges.size} of the skip file's ${skips.size} skips at level $level and above" }
         updateInfo { it.copy(censor = Censor(ranges, sound)) }

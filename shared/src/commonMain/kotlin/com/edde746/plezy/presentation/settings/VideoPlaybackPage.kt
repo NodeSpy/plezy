@@ -42,6 +42,7 @@ internal class VideoPlaybackPage(
             SettingsGroup("player", T.settings.player, playerRows(rows, facts)),
             SettingsGroup("video", T.settings.videoAndDisplay, videoRows(rows, facts)),
             SettingsGroup("audio", T.settings.audio, audioRows(rows, facts)),
+            SettingsGroup("censor", T.settings.censor, censorRows(rows), footer = T.settings.censorDescription),
             SettingsGroup("quality", T.settings.quality, qualityRows(rows, facts)),
             SettingsGroup(
                 "subtitles",
@@ -186,6 +187,36 @@ internal class VideoPlaybackPage(
                 MAX_VOLUME, AppSettings.maxVolume, T.settings.maxVolume, { T.settings.maxVolumePercent(it.toString()) },
                 T.settings.maxVolumeDescription, "%", SettingIcon.VOLUME,
             ),
+        )
+    }
+
+    /**
+     * The censor: the level, and under a level the skip-file service's address (blank, or an http or https address)
+     * and the tone.
+     */
+    private fun censorRows(rows: Rows): List<SettingRow> {
+        val level = value(AppSettings.censorLevel)
+        val levels = listOf(
+            Choice(0, "off", T.settings.censorLevelOff),
+            Choice(1, "all", T.settings.censorLevelAll, T.settings.censorLevelAllDescription),
+            Choice(2, "medium", T.settings.censorLevelMedium, T.settings.censorLevelMediumDescription),
+            Choice(3, "strong", T.settings.censorLevelStrong, T.settings.censorLevelStrongDescription),
+        )
+        if (level == 0) return listOf(rows.choice(CENSOR_LEVEL, AppSettings.censorLevel, T.settings.censorLevel, levels, SettingIcon.VISIBILITY_OFF))
+        return listOf(
+            rows.choice(CENSOR_LEVEL, AppSettings.censorLevel, T.settings.censorLevel, levels, SettingIcon.VISIBILITY_OFF),
+            rows.text(
+                CENSOR_SERVICE, T.settings.censorService, T.settings.censorServiceDescription, value(AppSettings.censorService),
+                T.settings.censorServiceAddress, "http://192.168.1.10:8095", null, SettingIcon.DNS,
+                check = { typed ->
+                    val address = typed.trim()
+                    if (address.isEmpty() || CENSOR_ADDRESS.matches(address)) null else T.settings.censorServiceInvalid
+                },
+            ) { typed ->
+                write(AppSettings.censorService, typed.trim())
+                null
+            },
+            rows.toggle(CENSOR_BLEEP, AppSettings.censorBleep, T.settings.censorBleep, T.settings.censorBleepDescription, SettingIcon.VOLUME),
         )
     }
 
@@ -339,6 +370,9 @@ internal class VideoPlaybackPage(
         const val CENTER_BOOST = "downmix_center_boost"
         const val DOWNMIX_NORMALIZE = "audio_downmix_normalize"
         const val MAX_VOLUME = "max_volume"
+        const val CENSOR_LEVEL = "censor_level"
+        const val CENSOR_SERVICE = "censor_service"
+        const val CENSOR_BLEEP = "censor_bleep"
         const val DEFAULT_QUALITY = "default_quality_preset"
         const val CELLULAR_QUALITY = "cellular_quality_preset"
         const val DIRECT_PLAY_COVERED = "direct_play_covered_quality"
@@ -381,7 +415,10 @@ internal class VideoPlaybackPage(
         private const val H264 = "h264"
         private val CODECS = listOf("av1" to "AV1", "hevc" to "HEVC", H264 to "H.264")
 
+        private val CENSOR_ADDRESS = Regex("""https?://[^\s/]+(/\S*)?""", RegexOption.IGNORE_CASE)
+
         private val READ: List<DeviceSetting<*>> = listOf(
+            AppSettings.censorLevel, AppSettings.censorService, AppSettings.censorBleep,
             AppSettings.useExternalPlayer, AppSettings.selectedExternalPlayer,
             AppSettings.enableHardwareDecoding, AppSettings.autoPip,
             AppSettings.matchContentFrameRate, AppSettings.matchContentResolution, AppSettings.matchRefreshRate, AppSettings.matchDynamicRange,

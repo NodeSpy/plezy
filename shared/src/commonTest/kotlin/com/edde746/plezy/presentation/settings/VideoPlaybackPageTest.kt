@@ -497,6 +497,31 @@ class VideoPlaybackPageTest {
     }
 
     @Test
+    fun theCensorShowsItsServiceAndToneUnderALevelAndChecksTheAddress() = runTest {
+        val fixture = settingsFixture()
+        val page = fixture.page(SettingsPageId.VIDEO_PLAYBACK)
+        runCurrent()
+        assertEquals(listOf(true, false, false, false), page.rowOf<SettingChoiceRow>(Pb.CENSOR_LEVEL).options.map { it.selected })
+        assertFalse(page.has(Pb.CENSOR_SERVICE))
+        assertFalse(page.has(Pb.CENSOR_BLEEP))
+
+        page.store.choose(Pb.CENSOR_LEVEL, "medium")
+        runCurrent()
+        assertEquals(2, fixture.data.deviceSettings.value(AppSettings.censorLevel))
+        assertTrue(page.has(Pb.CENSOR_BLEEP))
+
+        assertEquals(T.settings.censorServiceInvalid, page.store.submitText(Pb.CENSOR_SERVICE, "192.168.1.10:8095"))
+        assertEquals(T.settings.censorServiceInvalid, page.store.submitText(Pb.CENSOR_SERVICE, "ftp://server"))
+        assertNull(page.store.submitText(Pb.CENSOR_SERVICE, "  http://192.168.1.10:8095 "))
+        runCurrent()
+        assertEquals("http://192.168.1.10:8095", fixture.data.deviceSettings.value(AppSettings.censorService))
+        assertEquals("http://192.168.1.10:8095", page.rowOf<SettingTextRow>(Pb.CENSOR_SERVICE).value)
+        assertNull(page.store.submitText(Pb.CENSOR_SERVICE, ""))
+        runCurrent()
+        assertEquals("", fixture.data.deviceSettings.value(AppSettings.censorService))
+    }
+
+    @Test
     fun patternDialogRefusesBlankAndInvalidAndStoresVerbatim() = runTest {
         val fixture = settingsFixture()
         // An earlier release stored a blank pattern: it can't be saved back.
