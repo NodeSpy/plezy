@@ -20,6 +20,8 @@ import com.edde746.plezy.model.MediaKind
 import com.edde746.plezy.model.MediaMarker
 import com.edde746.plezy.model.MediaVersionPreference
 import com.edde746.plezy.model.ServerId
+import com.edde746.plezy.playback.censoredRanges
+import com.edde746.plezy.playback.CensorSound
 import com.edde746.plezy.playback.EngineError
 import com.edde746.plezy.playback.EngineErrorKind
 import com.edde746.plezy.playback.EngineState
@@ -521,6 +523,7 @@ class PlaybackSession(
                 fileInfo = playing.backend != null || !result.downloadedQuality.isOriginal,
                 chapters = if (sameItem) it.chapters else null,
                 segments = if (sameItem) it.segments else null,
+                censor = if (sameItem && previous.result.mediaInfo?.partId == result.mediaInfo?.partId) it.censor else null,
                 scrubPreview = if (sameItem && it.scrubPreview != null && previous.result.mediaInfo?.partId == result.mediaInfo?.partId) it.scrubPreview else null.also { _ -> if (rollback == null) it.scrubPreview?.dispose() },
                 // Another item's neighbours aren't this one's: until its lookup lands, the queue shown marks it alone.
                 nextEpisode = if (sameItem) it.nextEpisode else null,
@@ -530,6 +533,7 @@ class PlaybackSession(
         }
         if (!sameItem) {
             scope.launch { loadExtras(playing) }
+            scope.launch { loadCensor(playing) }
             adjacentLoad = scope.launch { loadAdjacent(playing) }
         }
     }
@@ -1539,6 +1543,33 @@ class PlaybackSession(
         } finally {
             if (extrasLoading == key) extrasLoading = null
         }
+    }
+
+    /**
+     * What to censor in the item's audio, where censoring is on (a level and a skip-file service in the settings):
+     * the ranges its skip file silences at that level or above. Only for a video in one file: a skip file counts
+     * from the start of its video's file, the session from the start of the item. A video without a skip file, and
+     * one whose service doesn't answer, plays as it is.
+     */
+    private suspend fun loadCensor(playing: Playing) {
+        val fetcher = env.skipFiles ?: return
+        val level = env.settings.value(AppSettings.censorLevel)
+        val service = env.settings.value(AppSettings.censorService)
+        if (level == 0 || service.isBlank()) return
+        val version = playing.result.availableVersions.getOrNull(playing.source.mediaIndex) ?: return
+        val file = version.parts.singleOrNull()?.file?.takeIf { it.isNotEmpty() } ?: return
+        val key = playing.item.globalKey
+        val partId = playing.result.mediaInfo?.partId
+        val skips = fetcher.fetch(service, file)
+        if (skips == null) {
+            Log.i(TAG) { "censor: no skip file for this video" }
+            return
+        }
+        val sound = if (env.settings.value(AppSettings.censorBleep)) CensorSound.BLEEP else CensorSound.SILENCE
+        if (current?.item?.globalKey != key || current?.result?.mediaInfo?.partId != partId) return
+        val ranges = censoredRanges(skips, level)
+        Log.i(TAG) { "censor: ${ranges.size} of the skip file's ${skips.size} skips at level $level and above" }
+        updateInfo { it.copy(censor = Censor(ranges, sound)) }
     }
 
     /**

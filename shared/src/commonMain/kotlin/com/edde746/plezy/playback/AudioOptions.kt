@@ -100,7 +100,8 @@ fun interface MpvPropertyWriter {
 
 /**
  * The audio options as one state: the passthrough setting, loudness normalization, the channel limit with its fold,
- * and the playback speed (mpv `speed`).
+ * the playback speed (mpv `speed`), and the censor: the `af` entry that bleeps the ranges coming up
+ * ([censorFilter]), empty while the video is censored but none is near, null while it isn't censored at all.
  */
 data class AudioState(
     val passthrough: Boolean = false,
@@ -108,24 +109,27 @@ data class AudioState(
     val channels: AudioChannels = AudioChannels.ORIGINAL,
     val downmix: Downmix = Downmix(normalize = false),
     val rate: Double = 1.0,
+    val censor: String? = null,
 ) {
     /**
-     * Whether a bitstream may go out: a filter can't process one, so normalization decodes; the stereo limit is a
-     * promise for everything that plays; and mpv can't change the tempo of a bitstream. The 5.1 limit only shapes
-     * decoded audio, so a bitstream passes it.
+     * Whether a bitstream may go out: a filter can't process one, so normalization decodes, and so does a censored
+     * video from start to end (an empty [censor] too: going in and out of passthrough between its ranges would
+     * reopen the output each time); the stereo limit is a promise for everything that plays; and mpv can't change
+     * the tempo of a bitstream. The 5.1 limit only shapes decoded audio, so a bitstream passes it.
      */
     val passesThrough: Boolean
-        get() = passthrough && rate == 1.0 && channels != AudioChannels.STEREO && !normalization
+        get() = passthrough && rate == 1.0 && channels != AudioChannels.STEREO && !normalization && censor == null
 }
 
 /** A part of [AudioState] a request changes; the channel limit and its fold are one. */
-enum class AudioField { PASSTHROUGH, NORMALIZATION, DOWNMIX, RATE }
+enum class AudioField { PASSTHROUGH, NORMALIZATION, DOWNMIX, RATE, CENSOR }
 
 /**
  * Keeps mpv's audio properties at the requested [AudioState], on the engine's own thread. A setter records the
  * request ([request]) and applies it ([reconcile]) in call order. Each application writes only what changed, in an
- * order that never hands a bitstream to the filter, the fold or another speed: passthrough leaves first, then the
- * speed, the channel limit and the normalization filter, and passthrough comes back last.
+ * order that never hands a bitstream to the filters, the fold or another speed: passthrough leaves first, then the
+ * speed, the channel limit and `af` (the censor, then the normalization filter, so the tone is levelled with the
+ * rest), and passthrough comes back last.
  *
  * A write mpv refuses throws out of [reconcile] after the state mpv last accepted is put back (the fold and the filter
  * rewritten, since the failure may have left them half written), and the request's fields return to the accepted
@@ -167,7 +171,7 @@ class AudioStateReconciler(
     val passthroughActive: Boolean get() = activeSpdif.isNotEmpty()
 
     private val generations = AudioField.entries.associateWith { 0 }.toMutableMap()
-    private var normalizationActive = false
+    private var activeFilters = ""
     private var activeChannels = AudioChannels.ORIGINAL
     private var activeDownmix = Downmix(normalize = false)
     private var currentRate = 1.0
@@ -181,6 +185,9 @@ class AudioStateReconciler(
         request(requested.copy(channels = channels, downmix = downmix), AudioField.DOWNMIX)
 
     fun requestRate(rate: Double): Request = request(requested.copy(rate = rate), AudioField.RATE)
+
+    /** [filter] as [AudioState.censor]: the `af` entry for the ranges coming up, empty for none near, null for off. */
+    fun requestCensor(filter: String?): Request = request(requested.copy(censor = filter), AudioField.CENSOR)
 
     /** Every field as requested, for an mpv that holds its defaults (a new core). */
     fun requestAll(): Request = request(requested, *AudioField.entries.toTypedArray())
@@ -220,6 +227,7 @@ class AudioStateReconciler(
             channels = if (AudioField.DOWNMIX in f) r.channels else accepted.channels,
             downmix = if (AudioField.DOWNMIX in f) r.downmix else accepted.downmix,
             rate = if (AudioField.RATE in f) r.rate else accepted.rate,
+            censor = if (AudioField.CENSOR in f) r.censor else accepted.censor,
         )
     }
 
@@ -230,6 +238,7 @@ class AudioStateReconciler(
         if (current(AudioField.NORMALIZATION)) state = state.copy(normalization = previous.normalization)
         if (current(AudioField.DOWNMIX)) state = state.copy(channels = previous.channels, downmix = previous.downmix)
         if (current(AudioField.RATE)) state = state.copy(rate = previous.rate)
+        if (current(AudioField.CENSOR)) state = state.copy(censor = previous.censor)
         requested = state
     }
 
@@ -246,9 +255,10 @@ class AudioStateReconciler(
             activeChannels = target.channels
             activeDownmix = target.downmix
         }
-        if (forceNormalization || normalizationActive != target.normalization) {
-            writer.write("af", if (target.normalization) normalizationFilter else "")
-            normalizationActive = target.normalization
+        val filters = listOfNotNull(target.censor?.ifEmpty { null }, normalizationFilter.takeIf { target.normalization }).joinToString(",")
+        if (forceNormalization || activeFilters != filters) {
+            writer.write("af", filters)
+            activeFilters = filters
         }
         if (passes) {
             val spdif = codecs()

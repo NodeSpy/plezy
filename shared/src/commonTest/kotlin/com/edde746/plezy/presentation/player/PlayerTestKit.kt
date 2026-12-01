@@ -74,6 +74,7 @@ class FakeEngine(private val state: MutableStateFlow<EngineState>) : PlayerEngin
     val subtitleLifts = mutableListOf<Double>()
     val layouts = mutableListOf<VideoLayout>()
     val normalizations = mutableListOf<Boolean>()
+    val censors = mutableListOf<String?>()
     val channels = mutableListOf<AudioChannels>()
     val audioDevices = mutableListOf<String>()
     val statsWanted = mutableListOf<Boolean>()
@@ -159,6 +160,10 @@ class FakeEngine(private val state: MutableStateFlow<EngineState>) : PlayerEngin
 
     override fun setAudioNormalization(enabled: Boolean) {
         normalizations += enabled
+    }
+
+    override fun setAudioCensor(filter: String?) {
+        censors += filter
     }
 
     override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) {

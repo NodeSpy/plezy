@@ -36,6 +36,7 @@ import com.edde746.plezy.playback.session.PlaybackEnvironment
 import com.edde746.plezy.playback.session.PlaybackSession
 import com.edde746.plezy.playback.session.PlayerSession
 import com.edde746.plezy.playback.session.SidecarFetcher
+import com.edde746.plezy.playback.session.SkipFileFetcher
 import com.edde746.plezy.playback.session.UrlPlaybackSession
 import com.edde746.plezy.playback.session.VideoSessions
 import com.edde746.plezy.playback.source.PlaybackSourceResolver
@@ -181,6 +182,7 @@ internal class PlaybackController(
             sleepTimer = SleepTimer(scope),
             reportScope = graph.scope,
             sidecars = SidecarFetcher(graph.http),
+            skipFiles = SkipFileFetcher(graph.http),
             clock = graph.clock,
             profile = { accountPreferences.activePreferences.value },
             awaitProfile = { accountPreferences.awaitActive() },

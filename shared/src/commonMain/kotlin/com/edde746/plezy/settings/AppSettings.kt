@@ -341,6 +341,16 @@ object AppSettings {
     )
     val audioDownmixNormalize = bool("audio_downmix_normalize", true, R_E)
 
+    /**
+     * Censoring: the skip-file service's address ("http://192.168.1.10:8095"; empty for none,
+     * [com.edde746.plezy.playback.session.SkipFileFetcher]), the mildest level censored (1 to 3; 0 censors nothing)
+     * and a tone in place of silence, for an mpv that can play one ([com.edde746.plezy.playback.CensorSound]). A reset
+     * keeps them: it isn't a way around them.
+     */
+    val censorService = string("censor_service", "", E)
+    val censorLevel = int("censor_level", 0, E, 0..3)
+    val censorBleep = bool("censor_bleep", false, E)
+
     /** mpv's `audio-device` name; `auto` leaves it to mpv. This machine's. */
     val audioOutputDevice = string("audio_output_device", "auto", R)
 
@@ -525,6 +535,7 @@ object AppSettings {
             customShaderPresets, mediaVersionPreferences, localLastPlayedAt, defaultPlaybackSpeed, defaultBoxFitMode,
             defaultVideoZoom, playbackSpeedScope, shaderPresetScope, boxFitScope, videoZoomScope, syncOffsetScope,
             scopedPlayerPrefValues, playerScopeGlobalsReset, audioPassthrough, audioNormalization, audioChannelLimit,
+            censorService, censorLevel, censorBleep,
             audioDownmixNormalize, audioOutputDevice, maxVolume, downmixCenterBoost, musicQualityPreset, musicVolume,
             resumeMusicOnLaunch, subtitleFontSize, subtitleTextColor, subtitleBorderSize, subtitleBorderColor,
             subtitleBackgroundColor, subtitleBackgroundOpacity, subAssOverride, subtitleRenderResolution, subtitleBold,

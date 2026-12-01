@@ -6,6 +6,8 @@ import com.edde746.plezy.data.settings.SkipMode
 import com.edde746.plezy.input.VideoClickAction
 import com.edde746.plezy.model.MediaFileInfo
 import com.edde746.plezy.model.MediaItem
+import com.edde746.plezy.playback.CensorRange
+import com.edde746.plezy.playback.CensorSound
 import com.edde746.plezy.playback.EngineState
 import com.edde746.plezy.playback.PlaybackFailure
 import com.edde746.plezy.playback.SkipKind
@@ -293,6 +295,8 @@ data class SessionInfo(
     val chapters: List<SessionChapter>? = null,
     val chapterMarks: Boolean = true,
     val segments: List<SkipSegment>? = null,
+    /** What the player censors in the open video's audio, from its skip file; null for a video that isn't censored. */
+    val censor: Censor? = null,
     val queue: List<QueueEntry> = emptyList(),
     val shuffled: Boolean = false,
     val scrubPreview: ScrubPreviewSource? = null,
@@ -307,6 +311,9 @@ data class SessionInfo(
     val stoppedByServer: Boolean = false,
     val nextFailures: Int = 0,
 )
+
+/** The ranges of the open video's audio to censor, in the video's time, and what plays over them ([SessionInfo.censor]). */
+data class Censor(val ranges: List<CensorRange>, val sound: CensorSound)
 
 /**
  * A subtitle file found for the open video and not part of it ([SessionInfo.moreSubtitles]): its [url] (which can

@@ -340,6 +340,10 @@ class MpvPlayerEngine internal constructor(
         post { reconcileAudio(audio.requestNormalization(enabled)) }
     }
 
+    override fun setAudioCensor(filter: String?) {
+        post { reconcileAudio(audio.requestCensor(filter)) }
+    }
+
     override fun setShaders(paths: List<String>) {
         post {
             shaders = paths

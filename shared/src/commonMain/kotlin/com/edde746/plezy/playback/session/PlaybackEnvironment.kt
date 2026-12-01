@@ -62,6 +62,8 @@ class PlaybackEnvironment(
     val sleepTimer: SleepTimer?,
     val reportScope: CoroutineScope,
     val sidecars: SidecarFetcher,
+    /** Reads each video's skip file for the censor ([PlaybackSession]'s `loadCensor`); null censors nothing. */
+    val skipFiles: SkipFileFetcher? = null,
     val clock: Clock = Clock.System,
     val profile: () -> MediaServerUserProfile? = { null },
     val awaitProfile: suspend () -> Unit = {},

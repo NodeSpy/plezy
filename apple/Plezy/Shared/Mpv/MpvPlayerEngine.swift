@@ -475,6 +475,10 @@ final class MpvPlayerEngine: PlayerEngine, @unchecked Sendable {
         queue.async { [self] in reconcileAudio(audio.requestNormalization(enabled: enabled)) }
     }
 
+    func setAudioCensor(filter: String?) {
+        queue.async { [self] in reconcileAudio(audio.requestCensor(filter: filter)) }
+    }
+
     func setAudioChannels(channels: AudioChannels, downmix: Downmix) {
         queue.async { [self] in reconcileAudio(audio.requestChannels(channels: channels, downmix: downmix)) }
     }

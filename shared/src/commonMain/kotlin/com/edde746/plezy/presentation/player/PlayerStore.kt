@@ -27,6 +27,8 @@ import com.edde746.plezy.log.Log
 import com.edde746.plezy.model.MediaItem
 import com.edde746.plezy.model.formatMediaTargetLabel
 import com.edde746.plezy.playback.AudioChannels
+import com.edde746.plezy.playback.CensorPlan
+import com.edde746.plezy.playback.CensorStep
 import com.edde746.plezy.playback.Chapter
 import com.edde746.plezy.playback.AmbientLightingController
 import com.edde746.plezy.playback.CustomShader
@@ -35,6 +37,7 @@ import com.edde746.plezy.playback.DynamicRange
 import com.edde746.plezy.playback.EngineState
 import com.edde746.plezy.playback.PlaybackFailure
 import com.edde746.plezy.playback.PlayerEngine
+import com.edde746.plezy.playback.session.Censor
 import com.edde746.plezy.playback.ShaderFile
 import com.edde746.plezy.playback.ShaderFiles
 import com.edde746.plezy.playback.ShaderPreset
@@ -334,6 +337,11 @@ class PlayerStore(
     private var appliedLayout = VideoLayout.DEFAULT
     private var normalization = false
     private var appliedNormalization = false
+
+    // The censor ([evaluateCensor]): the session's ranges as a plan, the step of it in the engine and that step's filter.
+    private val censorPlan = Memo<Censor, CensorPlan> { CensorPlan(it.ranges, it.sound) }
+    private var censorStep: Pair<Censor, CensorStep>? = null
+    private var appliedCensor: String? = null
     private var channels = AudioChannels.ORIGINAL
     private var appliedChannels = AudioChannels.ORIGINAL
     private var downmix = Downmix()
@@ -2503,6 +2511,29 @@ class PlayerStore(
     private fun autoSkipAllowed(segment: SkipSegment): Boolean =
         watchUi?.canChangeEpisode != false && (!playsNextEpisode(segment) || info.nextEpisode?.autoplay == true)
 
+    /**
+     * Keeps the engine's censor filter at the step of the video's plan the position is in ([CensorPlan]): the next
+     * few ranges, replaced as they play and wherever a seek lands; off for a video that isn't censored, while the
+     * next item resolves and live. After a seek the engine plays on with the last step's filter until the position
+     * it reports gets here, so a range within that moment of the landing can pass.
+     */
+    private fun evaluateCensor() {
+        val censor = info.censor.takeUnless { info.resolving || info.live }
+        val filter = if (censor == null) {
+            censorStep = null
+            null
+        } else {
+            val position = engineState.positionSeconds
+            val step = censorStep?.takeIf { it.first === censor && it.second.covers(position) }?.second
+                ?: censorPlan(censor).at(position).also { censorStep = censor to it }
+            step.filter
+        }
+        if (filter != appliedCensor) {
+            appliedCensor = filter
+            engine.setAudioCensor(filter)
+        }
+    }
+
     private fun evaluateSkip() {
         // Credits to the end of a room already at its end have nothing left to skip, unless they play the next episode.
         val segments = segments().filterNot { it.toEnd && watchUi?.atMediaEnd == true && !playsNextEpisode(it) }
@@ -2887,6 +2918,7 @@ class PlayerStore(
     private inline fun update(block: () -> Unit) {
         block()
         syncChrome()
+        evaluateCensor()
         evaluateSkip()
         evaluateUpNext()
         liftSubtitles()

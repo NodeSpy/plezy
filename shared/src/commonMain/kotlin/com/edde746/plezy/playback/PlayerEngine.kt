@@ -100,6 +100,14 @@ interface PlayerEngine {
     fun setAudioNormalization(enabled: Boolean)
 
     /**
+     * Censors the audio with [filter], an entry for mpv's `af` that plays a tone or silence over the ranges coming up
+     * ([censorFilter], from a [CensorPlan] the player store steps through as the position moves): empty while the
+     * video is censored but nothing is near, null for a video that isn't censored. It goes before the normalization
+     * filter. While it isn't null the audio is decoded, never passed through. An engine that isn't mpv ignores it.
+     */
+    fun setAudioCensor(filter: String?)
+
+    /**
      * The most channels the audio plays with, folded down as [downmix] says (mpv: [channelLimitWrites]). The stereo
      * limit decodes the audio, never passing it through; the 5.1 limit only shapes decoded audio.
      */

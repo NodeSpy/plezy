@@ -863,6 +863,13 @@ class MpvPlayerEngine(
         }
     }
 
+    /** The censor's `af` entry before the normalization filter's, with passthrough out of its way. */
+    override fun setAudioCensor(filter: String?) {
+        submit("audio censor") {
+            if (player != null) audio.reconcile(audio.requestCensor(filter))
+        }
+    }
+
     override fun setAudioChannels(channels: AudioChannels, downmix: Downmix) {
         submit("audio channels") {
             if (player != null) audio.reconcile(audio.requestChannels(channels, downmix))
