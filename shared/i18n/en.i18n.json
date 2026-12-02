@@ -373,7 +373,7 @@
     "censorServiceAddress": "Address",
     "censorServiceInvalid": "Enter an address that starts with http:// or https://",
     "censorBleep": "Bleep",
-    "censorBleepDescription": "A tone in place of silence, on the center channel alone in surround sound. Needs a build whose mpv has FFmpeg's aeval filter; without it, censored videos play no sound.",
+    "censorBleepDescription": "A tone in place of silence, on the center channel alone in surround sound. For the iPhone, iPad, Apple TV and Mac apps: on other devices censored videos would play no sound.",
     "invalidRegex": "Invalid regular expression",
     "regex": "Regular expression",
     "downloads": "Downloads",

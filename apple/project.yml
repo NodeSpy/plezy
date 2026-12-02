@@ -53,8 +53,10 @@ packages:
   # MPVKit is mpv-build's Apple distribution: libmpv, FFmpeg and libass as XCFrameworks, and in its resource bundle
   # (MPVKit__MPVKit.bundle, which the apps embed) the licence texts of every component it links.
   MPVKit:
-    url: https://github.com/edde746/mpv-build
-    revision: e6c92160033af75e2e2ca890b818cf4749d2b6f9 # mpv-build pin
+    # NodeSpy's fork: upstream's pin with FFmpeg rebuilt to include the aeval filter, which the censor's tone needs
+    # (CensorSound.BLEEP). Every other library is upstream's binary.
+    url: https://github.com/NodeSpy/mpv-build
+    revision: 33d49981f4c0023e2a6b71ade2f22197904dcccc # mpv-build pin
   # Image loading and caching for posters and backgrounds: image loading is native, not in the shared core.
   Nuke:
     url: https://github.com/kean/Nuke

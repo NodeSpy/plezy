@@ -3,9 +3,11 @@ package com.edde746.plezy.playback
 import kotlin.math.roundToLong
 
 /**
- * What plays over a censored range: nothing, or a 1 kHz tone. The tone needs FFmpeg's `aeval` filter, which the mpv
- * builds Plezy ships (mpv-build's `--enable-filter` lists) leave out: on those mpv can't build the audio chain with
- * it, so [BLEEP] is for a build that has it. [SILENCE] takes `volume`, which the Apple builds have.
+ * What plays over a censored range: nothing, or a 1 kHz tone. The tone needs FFmpeg's `aeval` filter, which upstream's
+ * mpv builds (mpv-build's `--enable-filter` lists) leave out: on those mpv can't build the audio chain with it. This
+ * fork's Apple apps link an FFmpeg that has it (`apple/project.yml`'s MPVKit, NodeSpy/mpv-build); Android, Linux and
+ * Windows still take upstream's, so [BLEEP] is for the Apple apps. [SILENCE] takes `volume`, which the Apple builds
+ * have either way.
  */
 enum class CensorSound { SILENCE, BLEEP }
 
